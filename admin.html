@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>IFAST SOLUTION Admin Dashboard</title>
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #f1f5f9; padding: 20px; margin: 0; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    h1, h2 { color: #0f172a; }
+    .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 24px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { text-align: left; padding: 12px; border-bottom: 1px solid #e2e8f0; }
+    th { color: #475569; font-size: 0.85rem; text-transform: uppercase; }
+    .btn { background: #4f46e5; color: white; padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    .btn-danger { background: #ef4444; }
+    input, select { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; margin-right: 10px; }
+    #app { display: none; }
+  </style>
+</head>
+<body>
+  <div id="login">
+    <div class="card" style="max-width:300px; margin: 100px auto; text-align:center">
+      <h2>Admin Login</h2>
+      <input type="password" id="pwd" placeholder="Enter Password" style="margin-bottom: 10px; width: 80%"><br>
+      <button class="btn" onclick="checkPwd()">Login</button>
+    </div>
+  </div>
+
+  <div class="container" id="app">
+    <h1>IFAST SOLUTION Dashboard ⚡</h1>
+    
+    <div class="card">
+      <h2>Add Portfolio / Case Study</h2>
+      <form onsubmit="addPortfolio(event)" id="pf-form">
+        <select name="category" required style="margin-bottom:10px; width: 326px;">
+          <option value="AppSheet">AppSheet</option>
+          <option value="Google Sheets">Google Sheets</option>
+          <option value="Apps Script">Apps Script</option>
+          <option value="YouTube">YouTube Video</option>
+          <option value="LinkedIn">LinkedIn Post</option>
+        </select><br>
+        <input type="text" name="title" placeholder="Project Title" required style="width: 300px; margin-bottom:10px;"><br>
+        <textarea name="description" placeholder="Short description of what problem this solves" rows="3" style="width: 300px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:10px; font-family:inherit;"></textarea><br>
+        <input type="url" name="demo_url" placeholder="Demo URL (YouTube or Live Link)" style="width: 300px; margin-bottom:10px;"><br>
+        <label style="font-size:0.85rem; color:#475569;">Screenshot Image:</label><br>
+        <input type="file" name="image" accept="image/*" style="margin-bottom:15px; width: 300px;"><br>
+        <button type="submit" class="btn">Add Project</button>
+      </form>
+      
+      <table style="margin-top:20px">
+        <thead><tr><th>Category</th><th>Title</th><th>Image</th><th>Demo</th><th>Action</th></tr></thead>
+        <tbody id="portfolio-list"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Recent Leads / Contacts</h2>
+      <table>
+        <thead><tr><th>Date</th><th>Name</th><th>Phone</th><th>Problem</th></tr></thead>
+        <tbody id="contacts-list"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function checkPwd() {
+      if (document.getElementById('pwd').value === 'admin123') {
+        document.getElementById('login').style.display = 'none';
+        document.getElementById('app').style.display = 'block';
+        fetchData();
+      } else {
+        alert('Incorrect password');
+      }
+    }
+
+    async function fetchData() {
+      const pRes = await fetch('/api/portfolio');
+      const pData = await pRes.json();
+      const pList = document.getElementById('portfolio-list');
+      pList.innerHTML = pData.map(item => `
+        <tr>
+          <td>${item.category}</td>
+          <td>${item.title}</td>
+          <td>${item.image_url ? `<img src="${item.image_url}" width="60" style="border-radius:4px;">` : 'No Image'}</td>
+          <td>${item.demo_url ? `<a href="${item.demo_url}" target="_blank">Link</a>` : '-'}</td>
+          <td><button class="btn btn-danger" onclick="deletePortfolio(${item.id})">Delete</button></td>
+        </tr>
+      `).join('');
+
+      const cRes = await fetch('/api/contacts');
+      const cData = await cRes.json();
+      const cList = document.getElementById('contacts-list');
+      cList.innerHTML = cData.map(c => `
+        <tr>
+          <td>${new Date(c.created_at).toLocaleString()}</td>
+          <td>${c.name}</td>
+          <td>${c.phone}</td>
+          <td>${c.problem || '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function addPortfolio(e) {
+      e.preventDefault();
+      const form = document.getElementById('pf-form');
+      const formData = new FormData(form);
+
+      await fetch('/api/portfolio', {
+        method: 'POST',
+        body: formData
+      });
+      form.reset();
+      fetchData();
+    }
+
+    async function deletePortfolio(id) {
+      if(confirm('Delete this item?')) {
+        await fetch('/api/portfolio/' + id, { method: 'DELETE' });
+        fetchData();
+      }
+    }
+  </script>
+</body>
+</html>
